@@ -57,7 +57,10 @@ class Api:
             try:
                 with urllib.request.urlopen(req, timeout=120) as resp:
                     payload = resp.read()
-                    return json.loads(payload) if payload and content_type == "application/json" else payload
+                    # 上传资产时请求体是二进制，但响应仍是 JSON，统一按内容嗅探解析
+                    if payload[:1] in (b"{", b"["):
+                        return json.loads(payload)
+                    return payload
             except urllib.error.HTTPError as e:
                 detail = e.read().decode("utf-8", "replace")[:500]
                 # 422/404 这类业务错误不重试
