@@ -115,6 +115,18 @@ class WorkflowStructureTest(unittest.TestCase):
         self.assertIn("Publish GitHub Release", names)
 
 
+class GradleLocatorTest(unittest.TestCase):
+    def test_find_gradle_is_directly_executable(self):
+        """回归：Windows 上不能返回无扩展名的 bin/gradle，subprocess 会 WinError 193。"""
+        import release  # noqa: PLC0415
+
+        path = release.find_gradle()
+        self.assertTrue(path == "gradle" or Path(path).exists(), f"gradle 路径不存在：{path}")
+        if os.name == "nt" and path != "gradle":
+            self.assertTrue(path.lower().endswith((".bat", ".exe")),
+                            f"Windows 上无法直接执行：{path}")
+
+
 class ReleaseScriptDryRunTest(unittest.TestCase):
     def _hash(self, path: Path) -> str:
         return hashlib.sha256(path.read_bytes()).hexdigest()

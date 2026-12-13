@@ -125,26 +125,24 @@ def main() -> int:
         checks.append((name, ok, detail))
         print(("PASS  " if ok else "FAIL  ") + name + ((" — " + detail) if detail else ""))
 
-    # 1. 本地 tag 存在且内容与 HEAD 一致
-    head_tree = git(["rev-parse", "HEAD^{tree}"], args.project).stdout.strip()
+    # 1. 本地 tag 存在（发版后主干继续前进属正常，这里只校验 tag 指向的内容）
     tag_rev = git(["rev-parse", f"refs/tags/{args.tag}"], args.project)
     tag_sha = tag_rev.stdout.strip()
     tag_tree = git(["rev-parse", f"refs/tags/{args.tag}^{{tree}}"], args.project).stdout.strip()
-    record("本地 tag 存在且内容与 HEAD 一致",
-           tag_rev.returncode == 0 and tag_tree == head_tree,
-           f"tag={tag_sha[:8] or '缺失'} tree={tag_tree[:8]} head_tree={head_tree[:8]}")
+    record("本地 tag 存在", tag_rev.returncode == 0 and bool(tag_tree),
+           f"tag={tag_sha[:8] or '缺失'} tree={tag_tree[:8]}")
 
-    # 2. 远端 tag 内容与本地一致
+    # 2. 远端 tag 指向的内容与本地 tag 一致
     try:
         obj = api_get(f"/repos/{args.repo}/git/ref/tags/{args.tag}").get("object", {})
         sha = obj.get("sha", "")
         if obj.get("type") == "tag":
             sha = api_get(f"/repos/{args.repo}/git/tags/{sha}").get("object", {}).get("sha", "")
         remote_tree = api_get(f"/repos/{args.repo}/git/commits/{sha}").get("tree", {}).get("sha", "")
-        record("远端 tag 内容与本地 HEAD 一致", remote_tree == head_tree,
-               f"remote_tree={remote_tree[:8]} head_tree={head_tree[:8]}")
+        record("远端 tag 内容与本地 tag 一致", remote_tree == tag_tree,
+               f"remote_tree={remote_tree[:8]} local_tree={tag_tree[:8]}")
     except Exception as e:  # noqa: BLE001
-        record("远端 tag 内容与本地 HEAD 一致", False, f"{type(e).__name__}: {e}")
+        record("远端 tag 内容与本地 tag 一致", False, f"{type(e).__name__}: {e}")
 
     # 3-6. Release 与资产
     try:

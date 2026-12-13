@@ -64,15 +64,24 @@ def api_get(path: str):
 
 
 def find_gradle() -> str:
+    """返回可直接 CreateProcess 的可执行文件：Windows 上必须是 gradle.bat。
+
+    无扩展名的 bin/gradle 是 shell 脚本，subprocess 直接调用会 WinError 193。
+    """
     env = os.environ.get("GRADLE")
     if env and Path(env).exists():
         return env
     which = shutil.which("gradle")
     if which:
         return which
-    cached = sorted(Path.home().glob(".gradle/wrapper/dists/gradle-8.14.3-all/*/gradle-8.14.3/bin/gradle"))
-    if cached:
-        return str(cached[0])
+    base = Path.home() / ".gradle" / "wrapper" / "dists"
+    candidates = sorted(base.glob("gradle-8.14.3-all/*/gradle-8.14.3/bin/gradle*"))
+    if os.name == "nt":
+        for p in candidates:
+            if p.name.lower() in ("gradle.bat", "gradle.exe"):
+                return str(p)
+    if candidates:
+        return str(candidates[0])
     return "gradle"
 
 
