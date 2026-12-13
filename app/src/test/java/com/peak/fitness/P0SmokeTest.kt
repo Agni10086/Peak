@@ -6,6 +6,9 @@ import org.junit.Test
 
 /**
  * P0 出口验证：工程骨架的固定参数必须与 PRD 5.1 / 开发计划 0.2 一致。
+ *
+ * 版本号断言不再钉死具体数字：应用会随发版升版本（v1.0.1、v1.0.2…），
+ * 硬编码会让「每次发版」直接打破单测，因此改为校验格式与下界。
  */
 class P0SmokeTest {
 
@@ -15,13 +18,14 @@ class P0SmokeTest {
     }
 
     @Test
-    fun versionName_is100() {
-        assertEquals("1.0.0", BuildConfig.VERSION_NAME)
+    fun versionName_isSemantic() {
+        val name = BuildConfig.VERSION_NAME
+        assertTrue("versionName 应为 x.y.z 形式，实际为 $name", Regex("""^\d+\.\d+\.\d+$""").matches(name))
     }
 
     @Test
-    fun versionCode_is1() {
-        assertEquals(1, BuildConfig.VERSION_CODE)
+    fun versionCode_isPositive() {
+        assertTrue("versionCode 应 >= 1，实际为 ${BuildConfig.VERSION_CODE}", BuildConfig.VERSION_CODE >= 1)
     }
 
     @Test
