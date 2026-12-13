@@ -137,6 +137,16 @@ fun AboutScreen(onBack: () -> Unit) {
         }
 
         Spacer(Modifier.height(20.dp))
+        Text("肌肉图数据", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "Body Muscles © 2024 Ivan Vulović（Apache-2.0）\n" +
+                "github.com/vulovix/body-muscles · 维护版 github.com/emmorts/body-muscles",
+            fontSize = 11.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(Modifier.height(20.dp))
         Text("源码仓库", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(4.dp))
         Text(
