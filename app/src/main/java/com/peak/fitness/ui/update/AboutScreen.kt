@@ -29,17 +29,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.peak.fitness.BuildConfig
+import com.peak.fitness.PeakApp
 import com.peak.fitness.data.update.CheckOutcome
-import com.peak.fitness.data.update.UpdateChecker
+import com.peak.fitness.data.update.UpdateCheckKind
+import com.peak.fitness.data.update.UpdateCheckRecord
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val app = context.applicationContext as PeakApp
     val scope = rememberCoroutineScope()
     var checking by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
     var updateUrl by remember { mutableStateOf<String?>(null) }
+    // 启动时静默检查的结果，用来回答"到底查过没有、结果是什么"
+    var lastCheck by remember { mutableStateOf(app.container.settingsStore.lastUpdateCheck()) }
 
     Column(
         modifier = Modifier
@@ -72,7 +80,11 @@ fun AboutScreen(onBack: () -> Unit) {
                     result = null
                     updateUrl = null
                     scope.launch {
-                        val outcome = UpdateChecker.default().checkDetailed(BuildConfig.VERSION_NAME)
+                        val outcome = app.container.updateChecker.checkDetailed(BuildConfig.VERSION_NAME)
+                        app.container.settingsStore.setLastUpdateCheck(
+                            UpdateCheckRecord.from(outcome, System.currentTimeMillis())
+                        )
+                        lastCheck = app.container.settingsStore.lastUpdateCheck()
                         checking = false
                         when (outcome) {
                             is CheckOutcome.NewVersion -> {
@@ -113,6 +125,17 @@ fun AboutScreen(onBack: () -> Unit) {
             )
         }
 
+        // 上次（启动或手动）检查留痕：让"没弹窗"这件事可被解释
+        lastCheck?.let { record ->
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = describe(record),
+                fontSize = 12.sp,
+                color = if (record.kind == UpdateCheckKind.FAILED) MaterialTheme.colorScheme.error
+                else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
         Spacer(Modifier.height(20.dp))
         Text("源码仓库", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(4.dp))
@@ -122,5 +145,14 @@ fun AboutScreen(onBack: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(Modifier.height(28.dp))
+    }
+}
+
+private fun describe(record: UpdateCheckRecord): String {
+    val at = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(record.checkedAtMillis))
+    return when (record.kind) {
+        UpdateCheckKind.NEW_VERSION -> "上次检查（$at）：发现新版本 ${record.tag}"
+        UpdateCheckKind.UP_TO_DATE -> "上次检查（$at）：已是最新"
+        UpdateCheckKind.FAILED -> "上次检查（$at）：失败 — ${record.detail}"
     }
 }

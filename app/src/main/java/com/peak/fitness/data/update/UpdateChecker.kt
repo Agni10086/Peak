@@ -41,8 +41,10 @@ private data class Release(
  * 检查 GitHub 最新 Release。
  * 启动检查用 [check]：断网、404、仓库没发过版都返回 null（静默，PRD F22）。
  * 手动检查用 [checkDetailed]：把「已是最新」和「检查失败」分开，页面能说清结果（AC-33）。
+ *
+ * 声明为 open 是为了让设备测试注入假实现（启动路径必须可稳定断言）。
  */
-class UpdateChecker(
+open class UpdateChecker(
     private val repo: String,
     private val baseUrl: String = "https://api.github.com",
     client: OkHttpClient? = null
@@ -56,13 +58,13 @@ class UpdateChecker(
     private val json = Json { ignoreUnknownKeys = true }
 
     /** 启动检查：只要不是「有新版」就返回 null，绝不打扰用户。 */
-    suspend fun check(localVersion: String): UpdateInfo? =
+    open suspend fun check(localVersion: String): UpdateInfo? =
         when (val outcome = checkDetailed(localVersion)) {
             is CheckOutcome.NewVersion -> outcome.info
             else -> null
         }
 
-    suspend fun checkDetailed(localVersion: String): CheckOutcome = withContext(Dispatchers.IO) {
+    open suspend fun checkDetailed(localVersion: String): CheckOutcome = withContext(Dispatchers.IO) {
         val request = Request.Builder()
             .url("${baseUrl.trimEnd('/')}/repos/$repo/releases/latest")
             .addHeader("Accept", "application/vnd.github+json")
