@@ -21,8 +21,8 @@ android {
         applicationId = "com.peak.fitness"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
 // 更新检查用的 GitHub 仓库（已建仓：Agni10086/Peak）
