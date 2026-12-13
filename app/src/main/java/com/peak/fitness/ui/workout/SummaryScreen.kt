@@ -32,6 +32,7 @@ import com.peak.fitness.PeakApp
 import com.peak.fitness.domain.MuscleGroup
 import com.peak.fitness.domain.MuscleView
 import com.peak.fitness.domain.WorkoutLogic
+import com.peak.fitness.domain.body.MuscleHeatPlan
 import com.peak.fitness.ui.components.MuscleMapView
 
 data class SummaryData(
@@ -41,7 +42,8 @@ data class SummaryData(
     val doneSets: Int,
     val totalSets: Int,
     val volumeKg: Float,
-    val muscles: List<MuscleGroup>
+    val muscles: List<MuscleGroup>,
+    val heat: Map<MuscleGroup, Int>
 )
 
 @Composable
@@ -69,7 +71,8 @@ fun SummaryScreen(
             doneSets = plan?.doneSets ?: 0,
             totalSets = plan?.totalSets ?: 0,
             volumeKg = WorkoutLogic.totalVolume(sets),
-            muscles = plan?.targetMuscles.orEmpty()
+            muscles = plan?.targetMuscles.orEmpty(),
+            heat = plan?.let { MuscleHeatPlan.levels(it, doneOnly = true) }.orEmpty()
         )
     }
 
@@ -118,6 +121,7 @@ fun SummaryScreen(
                 MuscleMapView(
                     view = MuscleView.FRONT,
                     highlight = s.muscles.toSet(),
+                    intensity = s.heat,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(210.dp)

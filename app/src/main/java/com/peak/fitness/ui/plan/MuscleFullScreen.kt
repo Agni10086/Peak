@@ -32,6 +32,7 @@ import com.peak.fitness.PeakApp
 import com.peak.fitness.domain.DayPlan
 import com.peak.fitness.domain.MuscleGroup
 import com.peak.fitness.domain.MuscleView
+import com.peak.fitness.domain.body.MuscleHeatPlan
 import com.peak.fitness.ui.components.MuscleMapView
 
 /**
@@ -53,6 +54,7 @@ fun MuscleFullScreen(
 
     val target = plan?.targetMuscles.orEmpty()
     val highlight = if (selected.isEmpty()) target.toSet() else selected
+    val heat = plan?.let { MuscleHeatPlan.levels(it) }.orEmpty()
 
     Column(
         modifier = Modifier
@@ -104,6 +106,7 @@ fun MuscleFullScreen(
             MuscleMapView(
                 view = view,
                 highlight = highlight,
+                intensity = heat,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(460.dp),

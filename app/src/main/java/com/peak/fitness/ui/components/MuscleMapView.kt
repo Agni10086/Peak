@@ -24,8 +24,8 @@ import com.peak.fitness.domain.body.BodyRegion
 import com.peak.fitness.domain.body.BodyRegionMapping
 import com.peak.fitness.domain.body.BodyView
 
-private val HighlightColor = Color(0xFF3DDC97)
-private val MuscleIdleColor = Color(0xFF39434E)
+internal val HighlightColor = Color(0xFF3DDC97)
+internal val MuscleIdleColor = Color(0xFF39434E)
 private val DecorativeColor = Color(0xFF1B222B)
 
 /** 内置回退色阶（assets 解析失败时用），与数据里的 11 阶同风格。 */
@@ -55,6 +55,7 @@ private data class ViewBounds(val bounds: Rect)
  *
  * @param highlight 需要高亮的肌群（当天要练的部位）
  * @param intensity 可选热力：肌群 → 0–10 强度，>0 时优先于高亮色着色
+ * @param dimmed 非空时把不在其中的肌群淡下去（点肌群筛选时用；热力会盖住高亮色，靠透明度保住筛选可辨性）
  */
 @Composable
 fun MuscleMapView(
@@ -62,7 +63,8 @@ fun MuscleMapView(
     highlight: Set<MuscleGroup>,
     modifier: Modifier = Modifier,
     onMuscleClick: ((MuscleGroup) -> Unit)? = null,
-    intensity: Map<MuscleGroup, Int> = emptyMap()
+    intensity: Map<MuscleGroup, Int> = emptyMap(),
+    dimmed: Set<MuscleGroup> = emptySet()
 ) {
     val context = LocalContext.current
     val set: BodyMuscleSet = remember(context) {
@@ -118,24 +120,41 @@ fun MuscleMapView(
                 // 装饰区域先铺底，肌群后画，保证肌肉盖在身体上
                 list.filter { it.groups.isEmpty() }.forEach { drawPath(it.path, DecorativeColor) }
                 list.filter { it.groups.isNotEmpty() }.forEach { p ->
-                    drawPath(p.path, colorFor(p.groups, highlight, intensity, heatColors))
+                    drawPath(
+                        path = p.path,
+                        color = muscleColorFor(p.groups, highlight, intensity, heatColors),
+                        alpha = muscleAlphaFor(p.groups, dimmed)
+                    )
                 }
             }
         }
     }
 }
 
-private fun colorFor(
+/** 淡下去的肌群保留多少不透明度，仍能看出身体轮廓。 */
+internal const val DimmedAlpha = 0.28f
+
+/**
+ * 一个区域的着色优先级：热力（练过的量）> 高亮（今天要练）> 静默色。
+ * 抽成函数以便单测，渲染层不再判断。
+ */
+internal fun muscleColorFor(
     groups: Set<MuscleGroup>,
     highlight: Set<MuscleGroup>,
     intensity: Map<MuscleGroup, Int>,
     heatColors: List<Color>
 ): Color {
     val level = groups.mapNotNull { intensity[it] }.maxOrNull() ?: 0
-    if (level > 0) {
+    if (level > 0 && heatColors.isNotEmpty()) {
         return heatColors[BodyHeat.colorIndex(level, heatColors.size)]
     }
     return if (groups.any { highlight.contains(it) }) HighlightColor else MuscleIdleColor
+}
+
+/** 筛选态：不在筛选集合里的肌群淡下去；没筛选时全部保持不透明。 */
+internal fun muscleAlphaFor(groups: Set<MuscleGroup>, dimmed: Set<MuscleGroup>): Float {
+    if (dimmed.isEmpty()) return 1f
+    return if (groups.any { dimmed.contains(it) }) 1f else DimmedAlpha
 }
 
 private fun unionBounds(paths: List<Path>): Rect {

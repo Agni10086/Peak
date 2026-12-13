@@ -4,6 +4,7 @@ import com.peak.fitness.domain.DayPlan
 import com.peak.fitness.domain.ExerciseView
 import com.peak.fitness.domain.MuscleGroup
 import com.peak.fitness.domain.MuscleView
+import com.peak.fitness.domain.body.MuscleHeatPlan
 
 data class PlanDetailUiState(
     val date: String,
@@ -13,6 +14,7 @@ data class PlanDetailUiState(
     val allExercises: List<ExerciseView>,
     val visibleExercises: List<ExerciseView>,
     val targetMuscles: List<MuscleGroup>,
+    val heat: Map<MuscleGroup, Int>,
     val selectedMuscles: Set<MuscleGroup>,
     val muscleView: MuscleView,
     val doneSets: Int,
@@ -48,6 +50,7 @@ object PlanDetailStateBuilder {
                 allExercises = emptyList(),
                 visibleExercises = emptyList(),
                 targetMuscles = emptyList(),
+                heat = emptyMap(),
                 selectedMuscles = selected,
                 muscleView = view,
                 doneSets = 0,
@@ -67,6 +70,7 @@ object PlanDetailStateBuilder {
             allExercises = plan.exercises,
             visibleExercises = visible,
             targetMuscles = plan.targetMuscles,
+            heat = MuscleHeatPlan.levels(plan),
             selectedMuscles = selected,
             muscleView = view,
             doneSets = plan.doneSets,

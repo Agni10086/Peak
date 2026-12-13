@@ -200,6 +200,7 @@ private fun MuscleCard(state: HomeUiState, onOpenFull: () -> Unit) {
             MuscleMapView(
                 view = view,
                 highlight = highlight,
+                intensity = state.heat,
                 modifier = Modifier
                     .size(width = 108.dp, height = 168.dp)
                     .clickable { onOpenFull() }

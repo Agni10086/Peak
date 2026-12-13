@@ -3,6 +3,7 @@ package com.peak.fitness.ui.home
 import com.peak.fitness.domain.DayPlan
 import com.peak.fitness.domain.MuscleGroup
 import com.peak.fitness.domain.StatsCalculator
+import com.peak.fitness.domain.body.MuscleHeatPlan
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -34,6 +35,7 @@ data class HomeUiState(
     val totalSets: Int,
     val doneExercises: Int,
     val targetMuscles: List<MuscleGroup>,
+    val heat: Map<MuscleGroup, Int>,
     val primaryActionLabel: String,
     val streakDays: Int,
     val weekCount: Int,
@@ -72,6 +74,7 @@ object HomeStateBuilder {
                 totalSets = 0,
                 doneExercises = 0,
                 targetMuscles = emptyList(),
+                heat = emptyMap(),
                 primaryActionLabel = if (hasApiKey) "生成今日计划" else "先配置 API Key",
                 streakDays = streak,
                 weekCount = week,
@@ -101,6 +104,7 @@ object HomeStateBuilder {
             totalSets = plan.totalSets,
             doneExercises = plan.doneExerciseCount,
             targetMuscles = plan.targetMuscles,
+            heat = MuscleHeatPlan.levels(plan),
             primaryActionLabel = action,
             streakDays = streak,
             weekCount = week,

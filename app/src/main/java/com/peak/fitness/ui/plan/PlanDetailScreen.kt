@@ -122,6 +122,8 @@ fun PlanDetailScreen(
             MuscleMapView(
                 view = state.muscleView,
                 highlight = state.highlight,
+                intensity = state.heat,
+                dimmed = state.selectedMuscles,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(240.dp),
