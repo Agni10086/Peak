@@ -85,11 +85,30 @@ class Api:
         return self._req("POST", url, raw=raw, content_type=content_type)
 
 
-def tracked_files(project: str) -> list[str]:
-    out = subprocess.run(["git", "ls-files", "-z"], cwd=project, capture_output=True)
+def tracked_entries(project: str) -> list[tuple[str, str, str]]:
+    """返回 (mode, blob_sha, path)，内容以 git 索引为准。
+
+    不能直接读工作区文件：Windows 上 core.autocrlf 会把工作区换成 CRLF，
+    而索引里存的是 LF，直接读文件会导致远端 tree 与本地 tree 不一致。
+    """
+    out = subprocess.run(["git", "ls-files", "-s", "-z"], cwd=project, capture_output=True)
     if out.returncode != 0:
         sys.exit("git ls-files 失败：请确认在仓库目录内")
-    return [p for p in out.stdout.decode("utf-8").split("\0") if p]
+    entries = []
+    for rec in out.stdout.decode("utf-8").split("\0"):
+        if not rec:
+            continue
+        meta, path = rec.split("\t", 1)
+        mode, sha, _stage = meta.split()
+        entries.append((mode, sha, path))
+    return entries
+
+
+def blob_bytes(project: str, sha: str) -> bytes:
+    out = subprocess.run(["git", "cat-file", "blob", sha], cwd=project, capture_output=True)
+    if out.returncode != 0:
+        sys.exit(f"读取 git 对象 {sha} 失败：{out.stderr.decode('utf-8', 'replace')[:200]}")
+    return out.stdout
 
 
 def main() -> int:
@@ -110,21 +129,23 @@ def main() -> int:
 
     message = args.message or f"{args.tag}"
 
-    files = tracked_files(args.project)
+    files = tracked_entries(args.project)
     print(f"待提交文件：{len(files)} 个")
 
-    # 1) 逐个上传 blob
+    # 1) 逐个上传 blob（内容取自 git 索引，保证远端 tree 与本地 tree 完全一致）
     entries = []
-    for i, path in enumerate(files, 1):
-        full = os.path.join(args.project, path)
-        with open(full, "rb") as f:
-            content = base64.b64encode(f.read()).decode("ascii")
+    mismatch = 0
+    for i, (mode, sha, path) in enumerate(files, 1):
+        content = base64.b64encode(blob_bytes(args.project, sha)).decode("ascii")
         blob = api.post(f"/repos/{owner_repo}/git/blobs", {"content": content, "encoding": "base64"})
-        executable = os.access(full, os.X_OK) and not path.endswith((".md", ".txt", ".json", ".yml", ".yaml", ".kts", ".kt", ".xml", ".py", ".sh"))
-        entries.append({"path": path, "mode": "100755" if executable else "100644",
+        if blob["sha"] != sha:
+            mismatch += 1
+        entries.append({"path": path, "mode": mode,
                         "type": "blob", "sha": blob["sha"]})
         if i % 20 == 0 or i == len(files):
             print(f"  已上传 {i}/{len(files)}")
+    if mismatch:
+        print(f"  警告：{mismatch} 个文件上传后的 blob sha 与本地不同")
 
     tree = api.post(f"/repos/{owner_repo}/git/trees", {"tree": entries})
     print(f"tree: {tree['sha']}")
