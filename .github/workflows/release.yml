@@ -2,7 +2,7 @@ name: Release APK
 
 # 两种触发方式：
 #   1) 推送 v* 标签（本地 `python scripts/release.py` 打完 tag 后会经 API 同步）
-#   2) 在 Actions 页面手动 Run workflow，填入标签（workflow_dispatch 也可由 API 触发）
+#   2) 在 Actions 页面手动 Run workflow，填入标签（也可由 API 触发 workflow_dispatch）
 on:
   push:
     tags:
@@ -15,6 +15,11 @@ on:
 
 permissions:
   contents: write
+
+env:
+  # ubuntu 官方镜像已预装 Android SDK，直接复用，避免 setup-android 重装 cmdline-tools
+  ANDROID_HOME: /usr/local/lib/android/sdk
+  ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
 
 jobs:
   build-and-release:
@@ -29,9 +34,6 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Restore signing key
         # 密钥只以 Secret 形式存在，构建后在 always 步骤里删除
         run: |
@@ -44,10 +46,10 @@ jobs:
           EOF
 
       - name: Unit tests (release gate)
-        run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
+        run: bash ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
 
       - name: Build release APK
-        run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
+        run: bash ./gradlew :app:assembleRelease --no-daemon --stacktrace
 
       - name: Prepare asset
         run: |

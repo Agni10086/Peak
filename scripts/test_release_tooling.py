@@ -96,7 +96,11 @@ class WorkflowStructureTest(unittest.TestCase):
 
     def test_uses_compatible_java_and_sdk(self):
         self.assertIn("java-version: \"21\"", self.text)
-        self.assertIn("setup-android", self.text)
+        # 用官方镜像预装的 Android SDK；setup-android 会重装 cmdline-tools 并失败
+        self.assertIn("ANDROID_HOME", self.text)
+        self.assertIn("ANDROID_SDK_ROOT", self.text)
+        # gradlew 可能没有可执行位，统一用 bash 调用
+        self.assertNotIn("./gradlew", self.text.replace("bash ./gradlew", ""))
 
     def test_yaml_parses_when_pyyaml_available(self):
         try:
@@ -146,8 +150,10 @@ class ReleaseScriptDryRunTest(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stderr)
         out = result.stdout
         self.assertIn("[dry-run]", out)
-        self.assertIn("v1.0.1", out)
-        self.assertIn("versionCode=2", out.replace(" ", ""))
+        # 期望值按当前版本动态算，避免版本前进后测试自身失效
+        cur_code, cur_name = vu.read_gradle_version(GRADLE_FILE.read_text(encoding="utf-8"))
+        self.assertIn("v" + vu.bump(cur_name, "patch"), out)
+        self.assertIn(f"versionCode={vu.next_version_code(cur_code)}", out.replace(" ", ""))
         self.assertIn("未修改任何文件", out)
 
         # 文件、tag、HEAD 都不能变
