@@ -104,7 +104,9 @@ class WorkflowStructureTest(unittest.TestCase):
         except ImportError:
             self.skipTest("未安装 PyYAML，跳过结构解析")
         data = yaml.safe_load(self.text)
-        self.assertIn("on", data)
+        # PyYAML 按 YAML 1.1 把裸 on 解析成布尔 True，两种键都要认
+        self.assertTrue("on" in data or True in data, "缺少 on 触发段")
+        self.assertTrue(data.get("on") or data.get(True), "on 触发段为空")
         jobs = data.get("jobs") or {}
         self.assertTrue(jobs, "workflow 里没有 jobs")
         steps = next(iter(jobs.values())).get("steps") or []
@@ -144,6 +146,30 @@ class ReleaseScriptDryRunTest(unittest.TestCase):
         after_head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=str(ROOT),
                                     capture_output=True, text=True).stdout.strip()
         self.assertEqual(before_head, after_head, "dry-run 产生了提交")
+
+    def test_dry_run_default_goes_through_ci(self):
+        result = subprocess.run(
+            [sys.executable, str(HERE / "release.py"), "--part", "patch",
+             "--repo", "someone/Peak", "--dry-run"],
+            cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace",
+            env={**os.environ, "GH_TOKEN": "dummy-token-for-dry-run"})
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("由 Actions 构建并发布", result.stdout)
+        self.assertIn("等 CI 并校验", result.stdout)
+
+    def test_dry_run_local_publish_keeps_offline_path(self):
+        result = subprocess.run(
+            [sys.executable, str(HERE / "release.py"), "--part", "patch",
+             "--repo", "someone/Peak", "--local-publish", "--dry-run"],
+            cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace",
+            env={**os.environ, "GH_TOKEN": "dummy-token-for-dry-run"})
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("由本机构建并上传资产", result.stdout)
+
+    def test_publish_script_supports_no_release(self):
+        text = (HERE / "publish_release.py").read_text(encoding="utf-8")
+        self.assertIn('"--no-release"', text)
+        self.assertIn("if args.no_release:", text)
 
     def test_version_must_increase(self):
         result = subprocess.run(

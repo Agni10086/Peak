@@ -120,6 +120,8 @@ def main() -> int:
     ap.add_argument("--message", default="")
     ap.add_argument("--project", default=".")
     ap.add_argument("--branch", default="main")
+    ap.add_argument("--no-release", action="store_true",
+                    help="只同步代码与 tag 到远端，不建 Release、不上传资产（交给 CI 构建发布）")
     args = ap.parse_args()
 
     api = Api(token())
@@ -179,6 +181,12 @@ def main() -> int:
     except SystemExit:
         api.post(f"/repos/{owner_repo}/git/refs", {"ref": f"refs/tags/{args.tag}", "sha": commit["sha"]})
         print(f"tag {args.tag} 已创建")
+
+    # 4.5) --no-release：只同步代码与 tag，Release 交给 Actions 构建发布
+    if args.no_release:
+        print(f"--no-release：已同步 {args.branch} 与 tag {args.tag}，Release 交给 CI")
+        print(f"  commit: {commit['sha']}")
+        return 0
 
     # 5) Release（已存在则返回原有）
     notes = ""
